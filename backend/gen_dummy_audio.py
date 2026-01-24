@@ -23,5 +23,9 @@ def create_wav(filename, freq=440.0, duration=1.0):
 os.makedirs("backend/dummy_data/bonafide", exist_ok=True)
 os.makedirs("backend/dummy_data/spoof", exist_ok=True)
 
-create_wav("backend/dummy_data/bonafide/real.wav", freq=440)
-create_wav("backend/dummy_data/spoof/fake.wav", freq=880)
+# 1 Real
+create_wav("backend/dummy_data/bonafide/real_1.wav", freq=440)
+
+# 5 Fake
+for i in range(5):
+    create_wav(f"backend/dummy_data/spoof/fake_{i}.wav", freq=800+i*20)

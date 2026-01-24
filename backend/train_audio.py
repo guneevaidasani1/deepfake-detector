@@ -12,7 +12,7 @@ import os
 import torch
 import torch.nn as nn
 import torch.optim as optim
-from torch.utils.data import Dataset, DataLoader
+from torch.utils.data import Dataset, DataLoader, WeightedRandomSampler
 import numpy as np
 from pathlib import Path
 import random
@@ -64,7 +64,14 @@ class AudioDataset(Dataset):
         if max_samples:
             self.samples = self.samples[:max_samples]
             
+        # Extract targets for sampler (must match samples order)
+        self.targets = [s[1] for s in self.samples]
+            
         print(f"Total training samples: {len(self.samples)}")
+        real_count = sum(1 for t in self.targets if t == 0.0)
+        fake_count = sum(1 for t in self.targets if t == 1.0)
+        print(f"  - Real: {real_count}")
+        print(f"  - Fake: {fake_count}")
     
     def __len__(self):
         return len(self.samples)
@@ -110,6 +117,7 @@ def train_audio_model(
     epochs: int = 10,
     batch_size: int = 32,
     learning_rate: float = 0.001,
+    balance_method: str = "oversample", # Default to oversample
     save_path: str = "models/weights/audio_deepfake_cnn.pth"
 ):
     # Check for GPU (Apple MPS or NVIDIA CUDA)
@@ -131,6 +139,27 @@ def train_audio_model(
         return
         
     dataloader = DataLoader(dataset, batch_size=batch_size, shuffle=True, num_workers=0)
+    
+    # Handle balancing
+    if balance_method == "oversample":
+        print("Applying WeightedRandomSampler for oversampling...")
+        targets = dataset.targets
+        class_counts = [0, 0]
+        for t in targets:
+            class_counts[int(t)] += 1
+            
+        # Calculate weights: higher weight for minority class
+        weight = [0, 0]
+        if class_counts[0] > 0: weight[0] = 1.0 / class_counts[0]
+        if class_counts[1] > 0: weight[1] = 1.0 / class_counts[1]
+        
+        # Assign weight to each sample
+        samples_weight = torch.tensor([weight[int(t)] for t in targets]).double()
+        
+        sampler = WeightedRandomSampler(samples_weight, len(samples_weight))
+        
+        # When using sampler, shuffle must be False
+        dataloader = DataLoader(dataset, batch_size=batch_size, shuffle=False, sampler=sampler, num_workers=0)
     
     # Initialize model
     model = MelCNN().to(device)
@@ -176,6 +205,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", type=str, required=True, help="Path to dataset containing 'bonafide' and 'spoof' folders")
     parser.add_argument("--epochs", type=int, default=10)
+    parser.add_argument("--balance", type=str, default="oversample", choices=["none", "oversample"], help="Class balancing method")
     args = parser.parse_args()
     
-    train_audio_model(args.data, epochs=args.epochs)
+    train_audio_model(args.data, epochs=args.epochs, balance_method=args.balance)
