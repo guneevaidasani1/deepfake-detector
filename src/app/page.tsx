@@ -1,10 +1,16 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { ProbabilityGauge } from "@/components/ProbabilityGauge";
 import { FileUpload } from "@/components/FileUpload";
 import { DetectionPanel } from "@/components/DetectionPanel";
 import { StatusIndicator } from "@/components/StatusIndicator";
+import ParticleBackground from "@/components/ParticleBackground";
+import CustomCursor from "@/components/CustomCursor";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
+
+gsap.registerPlugin(useGSAP);
 
 interface DetectionResult {
   probability: number;
@@ -18,16 +24,51 @@ interface DetectionResult {
 }
 
 export default function Home() {
+  const containerRef = useRef<HTMLElement>(null);
+  const heroRef = useRef<HTMLDivElement>(null);
+  const dashboardRef = useRef<HTMLDivElement>(null);
+
   const [isProcessing, setIsProcessing] = useState(false);
   const [result, setResult] = useState<DetectionResult | null>(null);
   const [history, setHistory] = useState<DetectionResult[]>([]);
   const [connectionStatus, setConnectionStatus] = useState<"connected" | "disconnected" | "connecting">("disconnected");
   const [error, setError] = useState<string | null>(null);
 
+  // Initial Animation
+  useGSAP(() => {
+    const tl = gsap.timeline({ defaults: { ease: "power4.out" } });
+
+    // Split text animation for title
+    const chars = document.querySelectorAll(".hero-char");
+
+    tl.from(chars, {
+      y: 100,
+      opacity: 0,
+      rotateX: -90,
+      stagger: 0.05,
+      duration: 1.2
+    })
+      .from(".hero-subtitle", {
+        y: 20,
+        opacity: 0,
+        duration: 0.8
+      }, "-=0.5")
+      .from(".upload-zone", {
+        scale: 0.9,
+        opacity: 0,
+        duration: 1,
+        ease: "elastic.out(1, 0.75)"
+      }, "-=0.6");
+
+  }, { scope: containerRef });
+
   const analyzeFile = useCallback(async (file: File) => {
     setIsProcessing(true);
     setConnectionStatus("connecting");
     setError(null);
+
+    // Animate to processing state
+    gsap.to(".upload-zone", { scale: 0.95, opacity: 0.8, duration: 0.3 });
 
     try {
       const formData = new FormData();
@@ -48,146 +89,156 @@ export default function Home() {
       setResult(data);
       setHistory(prev => [data, ...prev.slice(0, 19)]);
 
+      // Transition to dashboard view if not already there
+      // For now, we just reveal the results with a dramatic entrance
+
+      // Dramatic reveal of results
+      const tl = gsap.timeline();
+      tl.to(".results-container", {
+        height: "auto",
+        autoAlpha: 1,
+        duration: 0.8,
+        ease: "power3.inOut"
+      })
+        .from(".result-card", {
+          y: 100,
+          opacity: 0,
+          stagger: 0.1,
+          duration: 0.8,
+          ease: "back.out(1.2)"
+        }, "-=0.4");
+
     } catch (err) {
       console.error("Analysis error:", err);
       setError(err instanceof Error ? err.message : "Failed to analyze file");
       setConnectionStatus("disconnected");
+      gsap.to(".upload-zone", { x: 0, keyframes: { x: [0, -10, 10, -10, 10, 0] }, duration: 0.5 }); // Shake
     } finally {
       setIsProcessing(false);
+      gsap.to(".upload-zone", { scale: 1, opacity: 1, duration: 0.3 });
     }
   }, []);
 
+  const titleText = "DeepGuard";
+
   return (
-    <main className="min-h-screen p-6 lg:p-8">
-      {/* Header */}
-      <header className="mb-8">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-cyan-600 flex items-center justify-center">
-              <svg className="w-6 h-6 text-slate-900" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-              </svg>
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight">DeepGuard</h1>
-              <p className="text-sm text-gray-400 font-mono">Real-Time Deepfake Detection</p>
-            </div>
+    <main className="min-h-screen relative overflow-hidden text-white" ref={containerRef}>
+      <CustomCursor />
+      <ParticleBackground />
+
+      <div className="relative z-10 container mx-auto px-6 py-12 min-h-screen flex flex-col">
+        {/* Navbar-ish Header */}
+        <header className="flex justify-between items-center mb-12 opacity-0 animate-fade-in" style={{ animationDelay: '1s', animationFillMode: 'forwards' }}>
+          <div className="flex items-center gap-2">
+            <div className="w-3 h-3 bg-cyan-400 rounded-full animate-pulse shadow-[0_0_15px_rgba(34,211,238,0.8)]"></div>
+            <span className="font-mono text-sm tracking-widest text-cyan-400/80">SYSTEM ONLINE</span>
           </div>
           <StatusIndicator status={connectionStatus} />
-        </div>
-      </header>
+        </header>
 
-      {/* Main Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Panel - File Upload */}
-        <div className="lg:col-span-2 space-y-6">
-          <div className="glass-panel-strong p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-cyan-400"></span>
-                Upload Media
-              </h2>
-            </div>
+        {/* Hero Section */}
+        <div className="flex-1 flex flex-col items-center justify-center -mt-20">
+          <h1 className="text-8xl md:text-9xl font-bold tracking-tighter mb-4 flex overflow-hidden perspective-text">
+            {titleText.split("").map((char, i) => (
+              <span key={i} className="hero-char inline-block bg-clip-text text-transparent bg-gradient-to-b from-white to-white/40">
+                {char}
+              </span>
+            ))}
+          </h1>
+          <p className="hero-subtitle text-xl md:text-2xl text-cyan-100/60 font-mono tracking-wider mb-12 text-center max-w-2xl">
+            Advanced Multimodal Deepfake Detection System
+          </p>
 
-            <FileUpload
-              onFileSelected={analyzeFile}
-              isProcessing={isProcessing}
-            />
-
-            {error && (
-              <div className="mt-4 p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
-                {error}
-              </div>
-            )}
-          </div>
-
-          {/* Individual Scores */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="glass-panel p-5">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-8 h-8 rounded-lg bg-blue-500/20 flex items-center justify-center">
-                  <svg className="w-4 h-4 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                  </svg>
+          {/* Main Upload Zone - Floating Glass */}
+          <div className="upload-zone w-full max-w-3xl glass-panel-strong p-1 transform transition-all hover:scale-[1.01] duration-500 shadow-[0_0_50px_rgba(34,211,238,0.1)]">
+            <div className="bg-black/40 backdrop-blur-md rounded-xl p-8 border border-white/5">
+              <FileUpload
+                onFileSelected={analyzeFile}
+                isProcessing={isProcessing}
+              />
+              {error && (
+                <div className="mt-4 p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm font-mono flex items-center gap-2">
+                  <div className="w-2 h-2 bg-red-500 rounded-full animate-ping" />
+                  {error}
                 </div>
-                <span className="text-sm text-gray-400">Video Analysis</span>
-              </div>
-              <div className="font-mono text-2xl font-bold">
-                {result ? `${(result.details.video.score * 100).toFixed(1)}%` : "--.--%"}
-              </div>
-              <div className="mt-2 metric-bar">
-                <div
-                  className="metric-bar-fill"
-                  style={{
-                    width: `${result ? result.details.video.score * 100 : 0}%`,
-                    backgroundColor: result ? getScoreColor(result.details.video.score) : "#6b7280"
-                  }}
-                />
-              </div>
-            </div>
-
-            <div className="glass-panel p-5">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-8 h-8 rounded-lg bg-purple-500/20 flex items-center justify-center">
-                  <svg className="w-4 h-4 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
-                  </svg>
-                </div>
-                <span className="text-sm text-gray-400">Audio Analysis</span>
-              </div>
-              <div className="font-mono text-2xl font-bold">
-                {result ? `${(result.details.audio.score * 100).toFixed(1)}%` : "--.--%"}
-              </div>
-              <div className="mt-2 metric-bar">
-                <div
-                  className="metric-bar-fill"
-                  style={{
-                    width: `${result ? result.details.audio.score * 100 : 0}%`,
-                    backgroundColor: result ? getScoreColor(result.details.audio.score) : "#6b7280"
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Panel - Detection Results */}
-        <div className="space-y-6">
-          <DetectionPanel result={result} />
-
-          {/* Gauge */}
-          <div className="glass-panel-strong p-6 flex flex-col items-center">
-            <h3 className="text-sm font-medium text-gray-400 mb-4">Deepfake Probability</h3>
-            <ProbabilityGauge
-              value={result?.probability ?? 0}
-              verdict={result?.verdict ?? "UNCERTAIN"}
-            />
-          </div>
-
-          {/* History */}
-          <div className="glass-panel p-5">
-            <h3 className="text-sm font-medium text-gray-400 mb-4">Detection History</h3>
-            <div className="space-y-2 max-h-[200px] overflow-y-auto">
-              {history.length === 0 ? (
-                <p className="text-sm text-gray-500 text-center py-4">No detections yet</p>
-              ) : (
-                history.map((item, idx) => (
-                  <div key={idx} className="timeline-item">
-                    <div
-                      className="w-2 h-2 rounded-full"
-                      style={{ backgroundColor: getVerdictColor(item.verdict) }}
-                    />
-                    <span className="font-mono text-xs text-gray-400">
-                      {(item.probability * 100).toFixed(1)}%
-                    </span>
-                    <span className={`text-xs px-2 py-0.5 rounded ${getVerdictBadgeClass(item.verdict)}`}>
-                      {item.verdict}
-                    </span>
-                  </div>
-                ))
               )}
             </div>
           </div>
+        </div>
+
+        {/* Results Section (Hidden initially, slides up) */}
+        <div className="results-container w-full max-w-6xl mx-auto mt-12 opacity-0 h-0 overflow-hidden">
+
+          {result && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+              {/* Left: Score Breakdown */}
+              <div className="md:col-span-2 space-y-6">
+
+                <div className="grid grid-cols-2 gap-6">
+                  <div className="result-card glass-panel p-6 relative overflow-hidden group">
+                    <div className="absolute inset-0 bg-gradient-to-br from-blue-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                    <h3 className="text-gray-400 font-mono text-sm mb-2">VIDEO CHANNEL</h3>
+                    <div className="text-5xl font-bold text-white mb-4">
+                      {(result.details.video.score * 100).toFixed(1)}%
+                    </div>
+                    <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-blue-500 shadow-[0_0_15px_rgba(59,130,246,0.5)]"
+                        style={{ width: `${result.details.video.score * 100}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="result-card glass-panel p-6 relative overflow-hidden group">
+                    <div className="absolute inset-0 bg-gradient-to-br from-purple-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                    <h3 className="text-gray-400 font-mono text-sm mb-2">AUDIO CHANNEL</h3>
+                    <div className="text-5xl font-bold text-white mb-4">
+                      {(result.details.audio.score * 100).toFixed(1)}%
+                    </div>
+                    <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-purple-500 shadow-[0_0_15px_rgba(168,85,247,0.5)]"
+                        style={{ width: `${result.details.audio.score * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="result-card">
+                  <DetectionPanel result={result} />
+                </div>
+              </div>
+
+              {/* Right: Gauge & History */}
+              <div className="space-y-6">
+                <div className="result-card glass-panel-strong p-8 flex flex-col items-center justify-center min-h-[300px] relative">
+                  <div className="absolute inset-0 bg-radial-gradient from-cyan-500/5 to-transparent opacity-50" />
+                  <h3 className="text-sm font-mono text-cyan-400 mb-6 tracking-widest uppercase">Global Probability</h3>
+                  <ProbabilityGauge
+                    value={result.probability}
+                    verdict={result.verdict}
+                  />
+                </div>
+
+                <div className="result-card glass-panel p-6">
+                  <h3 className="text-xs font-mono text-gray-500 mb-4 uppercase tracking-wider">Session History</h3>
+                  <div className="space-y-3">
+                    {history.map((item, idx) => (
+                      <div key={idx} className="flex items-center justify-between p-3 rounded-lg bg-white/5 hover:bg-white/10 transition-colors border border-white/5">
+                        <div className="flex items-center gap-3">
+                          <div className={`w-2 h-2 rounded-full ${item.verdict === 'AUTHENTIC' ? 'bg-emerald-500' : 'bg-red-500'} shadow-[0_0_8px_currentColor]`} />
+                          <span className="text-xs font-mono text-gray-300">#{1000 + idx}</span>
+                        </div>
+                        <div className="text-xs font-bold">
+                          {(item.probability * 100).toFixed(1)}%
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </main>
@@ -200,20 +251,3 @@ function getScoreColor(score: number): string {
   return "#ef4444";
 }
 
-function getVerdictColor(verdict: string): string {
-  switch (verdict) {
-    case "AUTHENTIC": return "#10b981";
-    case "SUSPICIOUS": return "#f59e0b";
-    case "DEEPFAKE": return "#ef4444";
-    default: return "#6b7280";
-  }
-}
-
-function getVerdictBadgeClass(verdict: string): string {
-  switch (verdict) {
-    case "AUTHENTIC": return "bg-emerald-500/20 text-emerald-400";
-    case "SUSPICIOUS": return "bg-amber-500/20 text-amber-400";
-    case "DEEPFAKE": return "bg-red-500/20 text-red-400";
-    default: return "bg-gray-500/20 text-gray-400";
-  }
-}

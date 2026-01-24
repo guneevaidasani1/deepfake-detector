@@ -1,6 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useRef } from "react";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
+
 
 interface ProbabilityGaugeProps {
     value: number; // 0-1
@@ -13,24 +16,59 @@ export function ProbabilityGauge({
     verdict,
     size = 220
 }: ProbabilityGaugeProps) {
+    const containerRef = useRef<HTMLDivElement>(null);
+    const circleRef = useRef<SVGCircleElement>(null);
+    const textRef = useRef<HTMLSpanElement>(null);
+
     const strokeWidth = 12;
     const radius = (size - strokeWidth) / 2;
     const circumference = 2 * Math.PI * radius;
-    const progress = Math.min(Math.max(value, 0), 1);
-    const offset = circumference - (progress * circumference);
 
     // Determine color based on value
-    const getColor = () => {
-        if (value < 0.3) return { stroke: "#10b981", glow: "rgba(16, 185, 129, 0.3)" };
-        if (value < 0.7) return { stroke: "#f59e0b", glow: "rgba(245, 158, 11, 0.3)" };
+    const getColor = (val: number) => {
+        if (val < 0.3) return { stroke: "#10b981", glow: "rgba(16, 185, 129, 0.3)" };
+        if (val < 0.7) return { stroke: "#f59e0b", glow: "rgba(245, 158, 11, 0.3)" };
         return { stroke: "#ef4444", glow: "rgba(239, 68, 68, 0.3)" };
     };
 
-    const colors = getColor();
-    const percentage = (value * 100).toFixed(1);
+    const colors = getColor(value);
+
+    useGSAP(() => {
+        const progress = Math.min(Math.max(value, 0), 1);
+        const targetOffset = circumference - (progress * circumference);
+
+        // Animate Circle
+        gsap.to(circleRef.current, {
+            strokeDashoffset: targetOffset,
+            duration: 1.5,
+            ease: "power2.out"
+        });
+
+        // Animate Text Counter
+        const startVal = { v: 0 };
+        // Note: In a real app we might want to track previous value to animate from there.
+        // For now, animating from 0 or current content if feasible, but keeping it simple:
+        // We will just animate the textRef content.
+
+        // Actually, let's just animate a proxy object to update the text
+        // But we need to know the start value. 
+        // We can just set the text content directly in the tween.
+
+        gsap.to(startVal, {
+            v: value * 100,
+            duration: 1.5,
+            ease: "power2.out",
+            onUpdate: function () {
+                if (textRef.current) {
+                    textRef.current.textContent = `${this.targets()[0].v.toFixed(1)}%`;
+                }
+            }
+        });
+
+    }, { scope: containerRef, dependencies: [value] });
 
     return (
-        <div className="relative" style={{ width: size, height: size }}>
+        <div className="relative" style={{ width: size, height: size }} ref={containerRef}>
             {/* Glow effect */}
             <div
                 className="absolute inset-0 rounded-full blur-[40px] opacity-30 transition-all duration-500"
@@ -53,6 +91,7 @@ export function ProbabilityGauge({
 
                 {/* Progress ring */}
                 <circle
+                    ref={circleRef}
                     cx={size / 2}
                     cy={size / 2}
                     r={radius}
@@ -60,7 +99,7 @@ export function ProbabilityGauge({
                     style={{
                         stroke: colors.stroke,
                         strokeDasharray: circumference,
-                        strokeDashoffset: offset,
+                        strokeDashoffset: circumference, // Start empty
                         filter: `drop-shadow(0 0 8px ${colors.glow})`,
                     }}
                 />
@@ -69,10 +108,11 @@ export function ProbabilityGauge({
             {/* Center content */}
             <div className="absolute inset-0 flex flex-col items-center justify-center">
                 <span
+                    ref={textRef}
                     className="font-mono text-4xl font-bold transition-colors duration-300"
                     style={{ color: colors.stroke }}
                 >
-                    {percentage}%
+                    0.0%
                 </span>
                 <span className="text-xs text-gray-500 mt-1 uppercase tracking-wider">
                     {verdict}

@@ -1,6 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useRef } from "react";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
 
 interface DetectionResult {
     probability: number;
@@ -17,6 +19,41 @@ interface DetectionPanelProps {
 }
 
 export function DetectionPanel({ result }: DetectionPanelProps) {
+    const containerRef = useRef<HTMLDivElement>(null);
+
+    useGSAP(() => {
+        if (!result) return;
+
+        const tl = gsap.timeline();
+
+        // Verdict Badge Pop
+        tl.from(".verdict-badge", {
+            scale: 0.5,
+            opacity: 0,
+            duration: 0.6,
+            ease: "back.out(1.7)"
+        })
+            // Text description fade
+            .from(".verdict-desc", {
+                y: 10,
+                opacity: 0,
+                duration: 0.4
+            }, "-=0.4")
+            // Bar growth
+            .from(".main-confidence-bar", {
+                width: 0,
+                duration: 1,
+                ease: "power2.out"
+            }, "-=0.2")
+            // Grid items stagger
+            .from(".analysis-item", {
+                y: 20,
+                opacity: 0,
+                duration: 0.5,
+                stagger: 0.1
+            }, "-=0.8");
+
+    }, { scope: containerRef, dependencies: [result] });
     const getVerdictStyles = (verdict: string) => {
         switch (verdict) {
             case "AUTHENTIC":
@@ -69,7 +106,7 @@ export function DetectionPanel({ result }: DetectionPanelProps) {
     const styles = getVerdictStyles(result?.verdict ?? "UNCERTAIN");
 
     return (
-        <div className="glass-panel-strong p-6">
+        <div className="glass-panel-strong p-6" ref={containerRef}>
             <h3 className="text-sm font-medium text-gray-400 mb-4">Detection Result</h3>
 
             {/* Verdict Badge */}
@@ -79,7 +116,7 @@ export function DetectionPanel({ result }: DetectionPanelProps) {
             </div>
 
             {/* Description */}
-            <p className="text-sm text-gray-400 mb-6">{styles.description}</p>
+            <p className="text-sm text-gray-400 mb-6 verdict-desc">{styles.description}</p>
 
             {/* Confidence Meter */}
             <div className="space-y-3">
@@ -91,7 +128,7 @@ export function DetectionPanel({ result }: DetectionPanelProps) {
                 </div>
                 <div className="metric-bar">
                     <div
-                        className="metric-bar-fill bg-cyan-400"
+                        className="metric-bar-fill bg-cyan-400 main-confidence-bar"
                         style={{ width: `${result ? result.confidence * 100 : 0}%` }}
                     />
                 </div>
@@ -107,25 +144,25 @@ export function DetectionPanel({ result }: DetectionPanelProps) {
                 </h4>
 
                 <div className="grid grid-cols-2 gap-4 text-sm">
-                    <div>
+                    <div className="analysis-item">
                         <span className="text-gray-500">Video Score</span>
                         <p className="font-mono text-gray-300">
                             {result ? `${(result.details.video.score * 100).toFixed(2)}%` : "--.--% "}
                         </p>
                     </div>
-                    <div>
+                    <div className="analysis-item">
                         <span className="text-gray-500">Audio Score</span>
                         <p className="font-mono text-gray-300">
                             {result ? `${(result.details.audio.score * 100).toFixed(2)}%` : "--.--%"}
                         </p>
                     </div>
-                    <div>
+                    <div className="analysis-item">
                         <span className="text-gray-500">Video Conf.</span>
                         <p className="font-mono text-gray-300">
                             {result ? `${(result.details.video.confidence * 100).toFixed(0)}%` : "--%"}
                         </p>
                     </div>
-                    <div>
+                    <div className="analysis-item">
                         <span className="text-gray-500">Audio Conf.</span>
                         <p className="font-mono text-gray-300">
                             {result ? `${(result.details.audio.confidence * 100).toFixed(0)}%` : "--%"}
