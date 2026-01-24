@@ -3,6 +3,7 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { ProbabilityGauge } from "@/components/ProbabilityGauge";
 import { FileUpload } from "@/components/FileUpload";
+import { UrlInput } from "@/components/UrlInput";
 import { DetectionPanel } from "@/components/DetectionPanel";
 import { StatusIndicator } from "@/components/StatusIndicator";
 import ParticleBackground from "@/components/ParticleBackground";
@@ -11,6 +12,8 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 
 gsap.registerPlugin(useGSAP);
+
+type InputMode = "upload" | "url";
 
 interface DetectionResult {
   probability: number;
@@ -33,6 +36,7 @@ export default function Home() {
   const [history, setHistory] = useState<DetectionResult[]>([]);
   const [connectionStatus, setConnectionStatus] = useState<"connected" | "disconnected" | "connecting">("disconnected");
   const [error, setError] = useState<string | null>(null);
+  const [inputMode, setInputMode] = useState<InputMode>("upload");
 
   // Initial Animation
   useGSAP(() => {
@@ -119,6 +123,61 @@ export default function Home() {
     }
   }, []);
 
+  const analyzeUrl = useCallback(async (url: string) => {
+    setIsProcessing(true);
+    setConnectionStatus("connecting");
+    setError(null);
+
+    // Animate to processing state
+    gsap.to(".upload-zone", { scale: 0.95, opacity: 0.8, duration: 0.3 });
+
+    try {
+      const response = await fetch("http://localhost:8000/api/analyze-url", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ url }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.detail || `Analysis failed: ${response.statusText}`);
+      }
+
+      setConnectionStatus("connected");
+      const data: DetectionResult = await response.json();
+
+      setResult(data);
+      setHistory(prev => [data, ...prev.slice(0, 19)]);
+
+      // Dramatic reveal of results
+      const tl = gsap.timeline();
+      tl.to(".results-container", {
+        height: "auto",
+        autoAlpha: 1,
+        duration: 0.8,
+        ease: "power3.inOut"
+      })
+        .from(".result-card", {
+          y: 100,
+          opacity: 0,
+          stagger: 0.1,
+          duration: 0.8,
+          ease: "back.out(1.2)"
+        }, "-=0.4");
+
+    } catch (err) {
+      console.error("URL analysis error:", err);
+      setError(err instanceof Error ? err.message : "Failed to analyze URL");
+      setConnectionStatus("disconnected");
+      gsap.to(".upload-zone", { x: 0, keyframes: { x: [0, -10, 10, -10, 10, 0] }, duration: 0.5 }); // Shake
+    } finally {
+      setIsProcessing(false);
+      gsap.to(".upload-zone", { scale: 1, opacity: 1, duration: 0.3 });
+    }
+  }, []);
+
   const titleText = "DeepGuard";
 
   return (
@@ -152,10 +211,55 @@ export default function Home() {
           {/* Main Upload Zone - Floating Glass */}
           <div className="upload-zone w-full max-w-3xl glass-panel-strong p-1 transform transition-all hover:scale-[1.01] duration-500 shadow-[0_0_50px_rgba(34,211,238,0.1)]">
             <div className="bg-black/40 backdrop-blur-md rounded-xl p-8 border border-white/5">
-              <FileUpload
-                onFileSelected={analyzeFile}
-                isProcessing={isProcessing}
-              />
+              {/* Tab Switcher */}
+              <div className="flex items-center justify-center gap-2 mb-6">
+                <button
+                  onClick={() => setInputMode("upload")}
+                  className={`
+                    flex items-center gap-2 px-6 py-3 rounded-xl font-medium text-sm
+                    transition-all duration-300
+                    ${inputMode === "upload"
+                      ? "bg-gradient-to-r from-cyan-500/20 to-blue-500/20 text-cyan-400 border border-cyan-500/30 shadow-[0_0_20px_rgba(34,211,238,0.15)]"
+                      : "text-gray-400 hover:text-white hover:bg-white/5"
+                    }
+                  `}
+                >
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  Upload File
+                </button>
+                <button
+                  onClick={() => setInputMode("url")}
+                  className={`
+                    flex items-center gap-2 px-6 py-3 rounded-xl font-medium text-sm
+                    transition-all duration-300
+                    ${inputMode === "url"
+                      ? "bg-gradient-to-r from-cyan-500/20 to-blue-500/20 text-cyan-400 border border-cyan-500/30 shadow-[0_0_20px_rgba(34,211,238,0.15)]"
+                      : "text-gray-400 hover:text-white hover:bg-white/5"
+                    }
+                  `}
+                >
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                  </svg>
+                  Paste URL
+                </button>
+              </div>
+
+              {/* Conditional Render based on mode */}
+              {inputMode === "upload" ? (
+                <FileUpload
+                  onFileSelected={analyzeFile}
+                  isProcessing={isProcessing}
+                />
+              ) : (
+                <UrlInput
+                  onUrlSubmit={analyzeUrl}
+                  isProcessing={isProcessing}
+                />
+              )}
+
               {error && (
                 <div className="mt-4 p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm font-mono flex items-center gap-2">
                   <div className="w-2 h-2 bg-red-500 rounded-full animate-ping" />

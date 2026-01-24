@@ -23,3 +23,6 @@ timm>=0.9.12
 python-dotenv>=1.0.0
 pydantic>=2.5.0
 aiofiles>=23.2.1
+
+# Video downloading from URLs
+yt-dlp>=2024.1.0
