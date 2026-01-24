@@ -5,8 +5,8 @@ FastAPI server with WebSocket support and Intel OpenVINO inference
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from api.websocket_handler import router as ws_router
-from api.file_handler import router as file_router
+from .api.websocket_handler import router as ws_router
+from .api.file_handler import router as file_router
 
 app = FastAPI(
     title="Deepfake Detection API",
