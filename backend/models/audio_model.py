@@ -111,6 +111,16 @@ class AudioDeepfakeModel:
         from openvino import convert_model, save_model
         
         model = MelCNN()
+        
+        # Load trained weights if available
+        weights_path = self.models_dir / "audio_deepfake_cnn.pth"
+        if weights_path.exists():
+            try:
+                model.load_state_dict(torch.load(weights_path, map_location="cpu"))
+                print(f"Loaded trained weights from {weights_path} for conversion")
+            except Exception as e:
+                print(f"WARNING: Failed to load weights for conversion: {e}")
+        
         model.eval()
         
         # Dummy input: (batch, 1, 128, 128)
