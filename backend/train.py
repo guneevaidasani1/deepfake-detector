@@ -80,7 +80,7 @@ def create_model():
 
 
 def train_model(
-    data_dir: str = "data",
+    data_dir: str = r"C:\Users\gunee\Downloads\imagedataset\real_vs_fake\real-vs-fake\train",
     epochs: int = 10,
     batch_size: int = 32,
     learning_rate: float = 0.001,
