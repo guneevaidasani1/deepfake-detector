@@ -109,9 +109,19 @@ class VideoDeepfakeModel:
             pretrained=True,
             num_classes=1
         )
+        
+        # Check for trained weights
+        trained_weights = self.models_dir / "deepfake_detector.pth"
+        if trained_weights.exists():
+            print(f"Loading trained weights from {trained_weights}")
+            self.pytorch_model.load_state_dict(torch.load(trained_weights, map_location=self.device))
+        else:
+            print("WARNING: No trained weights found, using pretrained ImageNet weights")
+            print(f"Run 'python train.py' to train the model on deepfake data")
+        
         self.pytorch_model.to(self.device)
         self.pytorch_model.eval()
-        print(f"Using PyTorch fallback on {self.device}")
+        print(f"Using PyTorch on {self.device}")
     
     def predict(self, frames: np.ndarray) -> np.ndarray:
         """
