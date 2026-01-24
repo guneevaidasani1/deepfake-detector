@@ -24,6 +24,7 @@ interface DetectionResult {
     audio: { score: number; confidence: number };
   };
   timestamp: number;
+  file_type?: "image" | "video";
 }
 
 export default function Home() {
@@ -296,15 +297,24 @@ export default function Home() {
                   <div className="result-card glass-panel p-6 relative overflow-hidden group">
                     <div className="absolute inset-0 bg-gradient-to-br from-purple-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
                     <h3 className="text-gray-400 font-mono text-sm mb-2">AUDIO CHANNEL</h3>
-                    <div className="text-5xl font-bold text-white mb-4">
-                      {(result.details.audio.score * 100).toFixed(1)}%
-                    </div>
-                    <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-purple-500 shadow-[0_0_15px_rgba(168,85,247,0.5)]"
-                        style={{ width: `${result.details.audio.score * 100}%` }}
-                      />
-                    </div>
+                    {result.file_type === "image" ? (
+                      <>
+                        <div className="text-5xl font-bold text-gray-500 mb-4">N/A</div>
+                        <div className="text-xs text-gray-500">Not applicable for images</div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="text-5xl font-bold text-white mb-4">
+                          {(result.details.audio.score * 100).toFixed(1)}%
+                        </div>
+                        <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-purple-500 shadow-[0_0_15px_rgba(168,85,247,0.5)]"
+                            style={{ width: `${result.details.audio.score * 100}%` }}
+                          />
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
 

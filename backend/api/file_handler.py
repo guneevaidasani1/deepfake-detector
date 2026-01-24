@@ -60,7 +60,8 @@ async def analyze_file(file: UploadFile = File(...)):
         video_score=video_score,
         video_confidence=video_confidence,
         audio_score=audio_score,
-        audio_confidence=audio_confidence
+        audio_confidence=audio_confidence,
+        is_image=not is_video
     )
     
     return {

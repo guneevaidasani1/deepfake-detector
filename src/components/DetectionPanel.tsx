@@ -12,6 +12,7 @@ interface DetectionResult {
         video: { score: number; confidence: number };
         audio: { score: number; confidence: number };
     };
+    file_type?: "image" | "video";
 }
 
 interface DetectionPanelProps {
@@ -153,7 +154,7 @@ export function DetectionPanel({ result }: DetectionPanelProps) {
                     <div className="analysis-item">
                         <span className="text-gray-500">Audio Score</span>
                         <p className="font-mono text-gray-300">
-                            {result ? `${(result.details.audio.score * 100).toFixed(2)}%` : "--.--%"}
+                            {result?.file_type === "image" ? "N/A" : result ? `${(result.details.audio.score * 100).toFixed(2)}%` : "--.--%"}
                         </p>
                     </div>
                     <div className="analysis-item">
@@ -165,7 +166,7 @@ export function DetectionPanel({ result }: DetectionPanelProps) {
                     <div className="analysis-item">
                         <span className="text-gray-500">Audio Conf.</span>
                         <p className="font-mono text-gray-300">
-                            {result ? `${(result.details.audio.confidence * 100).toFixed(0)}%` : "--%"}
+                            {result?.file_type === "image" ? "N/A" : result ? `${(result.details.audio.confidence * 100).toFixed(0)}%` : "--%"}
                         </p>
                     </div>
                 </div>
