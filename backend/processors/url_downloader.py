@@ -105,6 +105,11 @@ class URLDownloader:
             ValueError: If URL is invalid or video cannot be downloaded
         """
         import glob
+        from urllib.parse import urlparse, parse_qs, urlencode, urlunparse
+        
+        # Clean URL - remove playlist parameters that can cause issues
+        url = self._clean_url(url)
+        print(f"[DEBUG] Cleaned URL: {url}")
         
         # Generate unique filename base (without extension - yt-dlp will add it)
         unique_id = str(uuid.uuid4())[:8]
@@ -127,11 +132,31 @@ class URLDownloader:
             
             # Download the video using extract_info which gives us the filepath
             ydl_opts = {
-                'format': 'best[ext=mp4]/best',  # Prefer mp4, fallback to best
+                'format': 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best[ext=mp4]/best',
                 'outtmpl': output_template,
-                'quiet': False,  # Enable output for debugging
+                'quiet': False,
                 'no_warnings': False,
                 'noplaylist': True,
+                'retries': 5,
+                'fragment_retries': 5,
+                'file_access_retries': 3,
+                'extractor_retries': 3,
+                'ignoreerrors': False,
+                'no_check_certificate': True,
+                # Use cookies from Chrome browser for authentication
+                'cookiesfrombrowser': ('chrome',),
+                'http_headers': {
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                    'Accept-Language': 'en-us,en;q=0.5',
+                    'Sec-Fetch-Mode': 'navigate',
+                },
+                'extractor_args': {
+                    'youtube': {
+                        'player_client': ['android_creator', 'android', 'web'],
+                        'skip': ['hls', 'dash'],
+                    }
+                },
             }
             
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -202,6 +227,40 @@ class URLDownloader:
                 self._cleanup_file(downloaded_file)
             # Also cleanup any partial files
             self._cleanup_pattern(output_base)
+    
+    def _clean_url(self, url: str) -> str:
+        """
+        Clean URL by removing playlist and radio parameters that can cause issues
+        """
+        from urllib.parse import urlparse, parse_qs, urlencode, urlunparse
+        
+        try:
+            parsed = urlparse(url)
+            
+            # For YouTube URLs, keep only essential parameters
+            if 'youtube.com' in parsed.netloc or 'youtu.be' in parsed.netloc:
+                query_params = parse_qs(parsed.query)
+                
+                # Keep only the video ID parameter
+                clean_params = {}
+                if 'v' in query_params:
+                    clean_params['v'] = query_params['v'][0]
+                
+                # Rebuild URL without playlist/radio params
+                clean_query = urlencode(clean_params) if clean_params else ''
+                cleaned = urlunparse((
+                    parsed.scheme,
+                    parsed.netloc,
+                    parsed.path,
+                    parsed.params,
+                    clean_query,
+                    ''  # No fragment
+                ))
+                return cleaned
+            
+            return url
+        except Exception:
+            return url  # Return original if parsing fails
     
     def _cleanup_file(self, file_path: str):
         """Remove a specific file"""
