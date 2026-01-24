@@ -112,8 +112,16 @@ def train_audio_model(
     learning_rate: float = 0.001,
     save_path: str = "models/weights/audio_deepfake_cnn.pth"
 ):
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"Using device: {device}")
+    # Check for GPU (Apple MPS or NVIDIA CUDA)
+    if torch.backends.mps.is_available():
+        device = torch.device("mps")
+        print(f"Using device: mps (Apple GPU)")
+    elif torch.cuda.is_available():
+        device = torch.device("cuda")
+        print(f"Using device: cuda (NVIDIA GPU)")
+    else:
+        device = torch.device("cpu")
+        print(f"Using device: cpu")
     
     # Create dataset
     dataset = AudioDataset(data_dir)
