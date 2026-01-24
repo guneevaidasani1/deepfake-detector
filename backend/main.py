@@ -3,10 +3,16 @@ Real-Time Deepfake Detection API
 FastAPI server with WebSocket support and Intel OpenVINO inference
 """
 
+import sys
+import os
+
+# Ensure backend directory is in path for absolute imports
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from .api.websocket_handler import router as ws_router
-from .api.file_handler import router as file_router
+from api.websocket_handler import router as ws_router
+from api.file_handler import router as file_router
 
 app = FastAPI(
     title="Deepfake Detection API",

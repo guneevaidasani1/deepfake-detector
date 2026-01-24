@@ -1,21 +1,27 @@
 """
 File analysis REST API endpoint
-Simplified working version for prototype demo
+Uses real ML models for deepfake detection
 """
 
 import time
-import random
-import hashlib
 from fastapi import APIRouter, File, UploadFile, HTTPException
+from processors.video_processor import VideoProcessor
+from processors.audio_processor import AudioProcessor
+from models.fusion import FusionEngine
 
 router = APIRouter(prefix="/api", tags=["analysis"])
+
+# Initialize processors and fusion engine (singleton pattern)
+video_processor = VideoProcessor()
+audio_processor = AudioProcessor()
+fusion_engine = FusionEngine()
 
 
 @router.post("/analyze")
 async def analyze_file(file: UploadFile = File(...)):
     """
     Analyze an uploaded file for deepfake detection
-    Returns simulated scores based on file hash for consistent demo results
+    Uses VideoDeepfakeModel (EfficientNet-B0) and AudioDeepfakeModel (Mel-CNN)
     """
     # Validate file type
     content_type = file.content_type or ""
@@ -30,53 +36,30 @@ async def analyze_file(file: UploadFile = File(...)):
     if len(content) == 0:
         raise HTTPException(status_code=400, detail="Empty file uploaded")
     
-    # Use file hash to generate consistent but varied results
-    file_hash = hashlib.md5(content).hexdigest()
-    hash_value = int(file_hash[:8], 16) / 0xFFFFFFFF  # 0 to 1
-    
-    # Generate scores based on hash for reproducible results
-    random.seed(file_hash)
-    
     is_video = content_type.startswith("video/")
     
-    # Video score - main deepfake indicator
-    video_score = 0.2 + (hash_value * 0.6)  # Range 0.2 to 0.8
-    video_confidence = 0.7 + random.uniform(0, 0.25)
+    # Process video/image through the video model
+    video_score, video_confidence = video_processor.process(content)
     
-    # Audio score (only meaningful for video)
+    # Process audio only for videos
     if is_video:
-        audio_score = 0.15 + random.uniform(0, 0.5)
-        audio_confidence = 0.5 + random.uniform(0, 0.35)
+        audio_score, audio_confidence = audio_processor.process(content)
     else:
         audio_score = 0.5
         audio_confidence = 0.0
     
-    # Fuse scores
-    if audio_confidence > 0:
-        total_conf = video_confidence + audio_confidence
-        probability = (video_score * video_confidence + audio_score * audio_confidence) / total_conf
-    else:
-        probability = video_score
-    
-    # Determine verdict
-    if probability > 0.7:
-        verdict = "DEEPFAKE"
-    elif probability > 0.5:
-        verdict = "SUSPICIOUS" 
-    elif probability > 0.3:
-        verdict = "UNCERTAIN"
-    else:
-        verdict = "AUTHENTIC"
-    
-    confidence = (video_confidence + audio_confidence) / 2 if audio_confidence > 0 else video_confidence
-    
-    # Reset random seed
-    random.seed()
+    # Fuse results using the fusion engine
+    result = fusion_engine.fuse(
+        video_score=video_score,
+        video_confidence=video_confidence,
+        audio_score=audio_score,
+        audio_confidence=audio_confidence
+    )
     
     return {
-        "probability": round(probability, 4),
-        "verdict": verdict,
-        "confidence": round(confidence, 4),
+        "probability": result["probability"],
+        "verdict": result["verdict"],
+        "confidence": result["confidence"],
         "details": {
             "video": {
                 "score": round(video_score, 4),

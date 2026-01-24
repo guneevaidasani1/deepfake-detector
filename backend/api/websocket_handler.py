@@ -6,9 +6,9 @@ Receives 1-second media blobs and returns probability scores
 import json
 import asyncio
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from ..processors.video_processor import VideoProcessor
-from ..processors.audio_processor import AudioProcessor
-from ..models.fusion import FusionEngine
+from processors.video_processor import VideoProcessor
+from processors.audio_processor import AudioProcessor
+from models.fusion import FusionEngine
 
 router = APIRouter()
 
