@@ -80,7 +80,7 @@ def create_model():
 
 
 def train_model(
-    data_dir: str = r"C:\Users\gunee\Downloads\imagedataset\real_vs_fake\real-vs-fake\train",
+    data_dir: str = r"C:\Users\jeetm\Downloads\imagedataset\real_vs_fake\real-vs-fake\test",
     epochs: int = 10,
     batch_size: int = 32,
     learning_rate: float = 0.001,
@@ -227,7 +227,7 @@ if __name__ == "__main__":
     import argparse
     
     parser = argparse.ArgumentParser(description='Train deepfake detection model')
-    parser.add_argument('--data', type=str, default=r'C:\Users\gunee\Downloads\imagedataset\real_vs_fake\real-vs-fake\train', help='Path to dataset directory')
+    parser.add_argument('--data', type=str, default=r'C:\Users\jeetm\Downloads\imagedataset\real_vs_fake\real-vs-fake\test', help='Path to dataset directory')
     parser.add_argument('--epochs', type=int, default=10, help='Number of epochs')
     parser.add_argument('--batch-size', type=int, default=32, help='Batch size')
     parser.add_argument('--lr', type=float, default=0.001, help='Learning rate')

@@ -68,7 +68,16 @@ class VideoDeepfakeModel:
         
         print(f"Using OpenVINO device: {device}")
         
-        self.compiled_model = self.ie.compile_model(self.model, device)
+        try:
+            self.compiled_model = self.ie.compile_model(self.model, device)
+        except Exception as e:
+            print(f"Failed to compile for {device}: {e}")
+            if device != "CPU":
+                print("Falling back to CPU")
+                self.compiled_model = self.ie.compile_model(self.model, "CPU")
+            else:
+                raise e
+            
         self.input_layer = self.compiled_model.input(0)
         self.output_layer = self.compiled_model.output(0)
     
@@ -84,6 +93,21 @@ class VideoDeepfakeModel:
             pretrained=True,
             num_classes=1  # Binary classification
         )
+        
+        # Load trained weights if they exist
+        trained_weights = self.models_dir / "deepfake_detector.pth"
+        if trained_weights.exists():
+            print(f"Loading trained weights from {trained_weights} for conversion")
+            try:
+                # Load weights map
+                state_dict = torch.load(trained_weights, map_location="cpu")
+                pytorch_model.load_state_dict(state_dict)
+            except Exception as e:
+                print(f"WARNING: Failed to load trained weights: {e}")
+                print("Using ImageNet weights instead")
+        else:
+            print("No trained weights found, using ImageNet weights")
+            
         pytorch_model.eval()
         
         # Create dummy input

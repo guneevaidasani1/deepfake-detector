@@ -150,11 +150,13 @@ class VideoProcessor:
             # Detect face
             face = self.detect_face(img)
             if face is None:
+                print("DEBUG: Face detection returned None")
                 return 0.5, 0.0
             
             # Preprocess
             processed = self.preprocess_frame(face)
             if processed is None:
+                print("DEBUG: Preprocessing returned None")
                 return 0.5, 0.0
             
             # Add batch dimension
@@ -163,11 +165,14 @@ class VideoProcessor:
             # Run inference
             model = get_video_model()
             scores = model.predict(batch)
+            print(f"DEBUG: Inference scores: {scores}")
             
             return float(scores[0]), 0.9  # High confidence for single image
             
         except Exception as e:
             print(f"Image processing error: {e}")
+            import traceback
+            traceback.print_exc()
             return 0.5, 0.0
     
     def process_video(self, video_bytes: bytes) -> Tuple[float, float]:
