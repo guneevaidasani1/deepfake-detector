@@ -39,3 +39,19 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Backend datasets (too large)
+backend/audio_dataset/
+backend/dummy_data/
+backend/data/
+
+# OpenVINO generated files (can be regenerated from .pth)
+backend/models/weights/*.xml
+backend/models/weights/*.bin
