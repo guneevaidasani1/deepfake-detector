@@ -41,27 +41,36 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [inputMode, setInputMode] = useState<InputMode>("upload");
   const [backendHealth, setBackendHealth] = useState<{ status: string; url: string } | null>(null);
+  const [manualUrl, setManualUrl] = useState<string>("");
+
+  const CURRENT_API_URL = manualUrl || API_URL;
 
   // Check backend health on mount
   useEffect(() => {
+    console.log("ENV VAR CHECK:", {
+      NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+      NODE_ENV: process.env.NODE_ENV,
+      FULL_ENV: process.env
+    });
+
     const checkHealth = async () => {
       try {
-        console.log("Checking backend health at:", `${API_URL}/health`);
-        const res = await fetch(`${API_URL}/health`);
+        console.log("Checking backend health at:", `${CURRENT_API_URL}/health`);
+        const res = await fetch(`${CURRENT_API_URL}/health`);
         if (res.ok) {
           const data = await res.json();
-          setBackendHealth({ status: "Online", url: API_URL });
+          setBackendHealth({ status: "Online", url: CURRENT_API_URL });
           console.log("Backend healthy:", data);
         } else {
-          setBackendHealth({ status: `Offline (${res.status})`, url: API_URL });
+          setBackendHealth({ status: `Offline (${res.status})`, url: CURRENT_API_URL });
         }
       } catch (err) {
         console.error("Health check failed:", err);
-        setBackendHealth({ status: "Error: Connection Failed", url: API_URL });
+        setBackendHealth({ status: "Error: Connection Failed", url: CURRENT_API_URL });
       }
     };
     checkHealth();
-  }, []);
+  }, [CURRENT_API_URL]);
 
   // Initial Animation
   useGSAP(() => {
@@ -224,10 +233,26 @@ export default function Home() {
 
         {/* Debug Info - Temporary */}
         {process.env.NODE_ENV !== "test" && (
-          <div className="absolute top-4 left-4 z-50 text-[10px] font-mono opacity-20 hover:opacity-100 transition-opacity bg-black p-2 rounded border border-white/10 max-w-xs overflow-hidden">
-            <div>API: {API_URL}</div>
+          <div className="absolute top-4 left-4 z-50 text-[10px] font-mono opacity-20 hover:opacity-100 transition-opacity bg-black p-4 rounded border border-white/10 max-w-xs overflow-hidden shadow-2xl">
+            <div className="mb-2 font-bold border-b border-white/10 pb-1">DEBUG TOOLS</div>
+            <div>API: {CURRENT_API_URL}</div>
             <div>Health: {backendHealth?.status || "Checking..."}</div>
             <div>Env: {process.env.NODE_ENV}</div>
+
+            <div className="mt-4 pt-2 border-t border-white/10">
+              <div>Override URL:</div>
+              <input
+                type="text"
+                placeholder="https://...hf.space"
+                className="w-full bg-white/5 border border-white/20 rounded px-1 mt-1 text-white text-[10px]"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    setManualUrl((e.target as HTMLInputElement).value);
+                  }
+                }}
+              />
+              <div className="mt-1 text-[8px] opacity-50 text-emerald-400">Press ENTER to apply</div>
+            </div>
           </div>
         )}
 
