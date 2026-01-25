@@ -4,12 +4,14 @@ Loads videos from real/fake folders and extracts frames for training
 """
 
 import os
-import cv2
-import torch
-from torch.utils.data import Dataset
-from pathlib import Path
 import random
+from pathlib import Path
+
+import cv2
 import numpy as np
+import torch
+from PIL import Image
+from torch.utils.data import Dataset
 
 
 class VideoDataset(Dataset):
@@ -124,7 +126,6 @@ class VideoDataset(Dataset):
                 transformed_frames = []
                 for frame in frames:
                     # Convert numpy array to PIL Image for transforms
-                    from PIL import Image
                     frame_pil = Image.fromarray(frame)
                     frame_tensor = self.transform(frame_pil)
                     transformed_frames.append(frame_tensor)
