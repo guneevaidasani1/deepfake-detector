@@ -40,37 +40,10 @@ export default function Home() {
   const [connectionStatus, setConnectionStatus] = useState<"connected" | "disconnected" | "connecting">("disconnected");
   const [error, setError] = useState<string | null>(null);
   const [inputMode, setInputMode] = useState<InputMode>("upload");
-  const [backendHealth, setBackendHealth] = useState<{ status: string; url: string } | null>(null);
-  const [manualUrl, setManualUrl] = useState<string>("");
 
-  const CURRENT_API_URL = manualUrl || API_URL;
 
-  // Check backend health on mount
-  useEffect(() => {
-    console.log("ENV VAR CHECK:", {
-      NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
-      NODE_ENV: process.env.NODE_ENV,
-      FULL_ENV: process.env
-    });
-
-    const checkHealth = async () => {
-      try {
-        console.log("Checking backend health at:", `${CURRENT_API_URL}/health`);
-        const res = await fetch(`${CURRENT_API_URL}/health`);
-        if (res.ok) {
-          const data = await res.json();
-          setBackendHealth({ status: "Online", url: CURRENT_API_URL });
-          console.log("Backend healthy:", data);
-        } else {
-          setBackendHealth({ status: `Offline (${res.status})`, url: CURRENT_API_URL });
-        }
-      } catch (err) {
-        console.error("Health check failed:", err);
-        setBackendHealth({ status: "Error: Connection Failed", url: CURRENT_API_URL });
-      }
-    };
-    checkHealth();
-  }, [CURRENT_API_URL]);
+  // No-op for cleanup
+  useEffect(() => { }, []);
 
   // Initial Animation
   useGSAP(() => {
@@ -148,9 +121,7 @@ export default function Home() {
 
     } catch (err) {
       console.error("Analysis error:", err);
-      console.log("Attempted URL:", `${API_URL}/api/analyze`);
-      console.log("Current API_URL variable:", API_URL);
-      setError(err instanceof Error ? `${err.name}: ${err.message}` : "Failed to analyze file");
+      setError(err instanceof Error ? err.message : "Failed to analyze file");
       setConnectionStatus("disconnected");
       gsap.to(".upload-zone", { x: 0, keyframes: { x: [0, -10, 10, -10, 10, 0] }, duration: 0.5 }); // Shake
     } finally {
@@ -222,7 +193,6 @@ export default function Home() {
       <ParticleBackground />
 
       <div className="relative z-10 container mx-auto px-6 py-12 min-h-screen flex flex-col">
-        {/* Navbar-ish Header */}
         <header className="flex justify-between items-center mb-12 opacity-0 animate-fade-in" style={{ animationDelay: '1s', animationFillMode: 'forwards' }}>
           <div className="flex items-center gap-2">
             <div className="w-3 h-3 bg-cyan-400 rounded-full animate-pulse shadow-[0_0_15px_rgba(34,211,238,0.8)]"></div>
@@ -230,31 +200,6 @@ export default function Home() {
           </div>
           <StatusIndicator status={connectionStatus} />
         </header>
-
-        {/* Debug Info - Temporary */}
-        {process.env.NODE_ENV !== "test" && (
-          <div className="absolute top-4 left-4 z-50 text-[10px] font-mono opacity-20 hover:opacity-100 transition-opacity bg-black p-4 rounded border border-white/10 max-w-xs overflow-hidden shadow-2xl">
-            <div className="mb-2 font-bold border-b border-white/10 pb-1">DEBUG TOOLS</div>
-            <div>API: {CURRENT_API_URL}</div>
-            <div>Health: {backendHealth?.status || "Checking..."}</div>
-            <div>Env: {process.env.NODE_ENV}</div>
-
-            <div className="mt-4 pt-2 border-t border-white/10">
-              <div>Override URL:</div>
-              <input
-                type="text"
-                placeholder="https://...hf.space"
-                className="w-full bg-white/5 border border-white/20 rounded px-1 mt-1 text-white text-[10px]"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    setManualUrl((e.target as HTMLInputElement).value);
-                  }
-                }}
-              />
-              <div className="mt-1 text-[8px] opacity-50 text-emerald-400">Press ENTER to apply</div>
-            </div>
-          </div>
-        )}
 
         {/* Hero Section */}
         <div className="flex-1 flex flex-col items-center justify-center -mt-20">
@@ -406,7 +351,7 @@ export default function Home() {
           )}
         </div>
       </div>
-    </main>
+    </main >
   );
 }
 
