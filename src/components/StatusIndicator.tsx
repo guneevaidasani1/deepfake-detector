@@ -8,6 +8,9 @@ interface StatusIndicatorProps {
     status: ConnectionStatus;
 }
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const WS_URL = API_URL.replace("http://", "ws://").replace("https://", "wss://");
+
 export function StatusIndicator({ status }: StatusIndicatorProps) {
     const getStatusConfig = () => {
         switch (status) {
@@ -42,7 +45,7 @@ export function StatusIndicator({ status }: StatusIndicatorProps) {
                     {config.label}
                 </span>
                 <span className="text-[10px] text-gray-500 font-mono">
-                    ws://localhost:8000
+                    {WS_URL}
                 </span>
             </div>
         </div>

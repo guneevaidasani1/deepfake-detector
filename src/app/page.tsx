@@ -13,6 +13,9 @@ import { useGSAP } from "@gsap/react";
 
 gsap.registerPlugin(useGSAP);
 
+// API URL - uses environment variable or falls back to localhost for development
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
 type InputMode = "upload" | "url";
 
 interface DetectionResult {
@@ -78,7 +81,7 @@ export default function Home() {
       const formData = new FormData();
       formData.append("file", file);
 
-      const response = await fetch("http://localhost:8000/api/analyze", {
+      const response = await fetch(`${API_URL}/api/analyze`, {
         method: "POST",
         body: formData,
       });
@@ -132,7 +135,7 @@ export default function Home() {
     gsap.to(".upload-zone", { scale: 0.95, opacity: 0.8, duration: 0.3 });
 
     try {
-      const response = await fetch("http://localhost:8000/api/analyze-url", {
+      const response = await fetch(`${API_URL}/api/analyze-url`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
