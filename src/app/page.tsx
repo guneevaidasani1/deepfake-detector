@@ -14,7 +14,7 @@ import { useGSAP } from "@gsap/react";
 gsap.registerPlugin(useGSAP);
 
 // API URL - uses environment variable or falls back to localhost for development
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+let API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 
 type InputMode = "upload" | "url";
 
@@ -40,6 +40,28 @@ export default function Home() {
   const [connectionStatus, setConnectionStatus] = useState<"connected" | "disconnected" | "connecting">("disconnected");
   const [error, setError] = useState<string | null>(null);
   const [inputMode, setInputMode] = useState<InputMode>("upload");
+  const [backendHealth, setBackendHealth] = useState<{ status: string; url: string } | null>(null);
+
+  // Check backend health on mount
+  useEffect(() => {
+    const checkHealth = async () => {
+      try {
+        console.log("Checking backend health at:", `${API_URL}/health`);
+        const res = await fetch(`${API_URL}/health`);
+        if (res.ok) {
+          const data = await res.json();
+          setBackendHealth({ status: "Online", url: API_URL });
+          console.log("Backend healthy:", data);
+        } else {
+          setBackendHealth({ status: `Offline (${res.status})`, url: API_URL });
+        }
+      } catch (err) {
+        console.error("Health check failed:", err);
+        setBackendHealth({ status: "Error: Connection Failed", url: API_URL });
+      }
+    };
+    checkHealth();
+  }, []);
 
   // Initial Animation
   useGSAP(() => {
@@ -117,7 +139,9 @@ export default function Home() {
 
     } catch (err) {
       console.error("Analysis error:", err);
-      setError(err instanceof Error ? err.message : "Failed to analyze file");
+      console.log("Attempted URL:", `${API_URL}/api/analyze`);
+      console.log("Current API_URL variable:", API_URL);
+      setError(err instanceof Error ? `${err.name}: ${err.message}` : "Failed to analyze file");
       setConnectionStatus("disconnected");
       gsap.to(".upload-zone", { x: 0, keyframes: { x: [0, -10, 10, -10, 10, 0] }, duration: 0.5 }); // Shake
     } finally {
@@ -197,6 +221,15 @@ export default function Home() {
           </div>
           <StatusIndicator status={connectionStatus} />
         </header>
+
+        {/* Debug Info - Temporary */}
+        {process.env.NODE_ENV !== "test" && (
+          <div className="absolute top-4 left-4 z-50 text-[10px] font-mono opacity-20 hover:opacity-100 transition-opacity bg-black p-2 rounded border border-white/10 max-w-xs overflow-hidden">
+            <div>API: {API_URL}</div>
+            <div>Health: {backendHealth?.status || "Checking..."}</div>
+            <div>Env: {process.env.NODE_ENV}</div>
+          </div>
+        )}
 
         {/* Hero Section */}
         <div className="flex-1 flex flex-col items-center justify-center -mt-20">
