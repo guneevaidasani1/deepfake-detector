@@ -9,6 +9,7 @@ Usage:
     python train.py
 """
 
+
 import os
 import torch
 import torch.nn as nn
@@ -19,38 +20,50 @@ from PIL import Image
 import timm
 from pathlib import Path
 import random
+import pandas as pd
 
 
 class FaceDataset(Dataset):
     """Dataset for real and fake face images"""
     
-    def __init__(self, data_dir: str, transform=None, max_samples: int = None):
+    def __init__(self, data_source, split='train', transform=None, max_samples: int = None, is_csv=False):
         self.transform = transform
         self.samples = []
         
-        real_dir = Path(data_dir) / "real"
-        fake_dir = Path(data_dir) / "fake"
-        
-        # Load real faces (label = 0)
-        if real_dir.exists():
-            real_images = list(real_dir.glob("*.jpg")) + list(real_dir.glob("*.png"))
-            for img_path in real_images:
-                self.samples.append((str(img_path), 0))
-        
-        # Load fake faces (label = 1)
-        if fake_dir.exists():
-            fake_images = list(fake_dir.glob("*.jpg")) + list(fake_dir.glob("*.png"))
-            for img_path in fake_images:
-                self.samples.append((str(img_path), 1))
-        
-        # Shuffle samples
-        random.shuffle(self.samples)
+        if is_csv:
+            # Load from metadata CSV
+            df = pd.read_csv(data_source)
+            if split:
+                df = df[df['split'] == split]
+            
+            for _, row in df.iterrows():
+                self.samples.append((row['filepath'], row['label']))
+        else:
+            # Load from directory (legacy mode)
+            data_dir = data_source
+            real_dir = Path(data_dir) / "real"
+            fake_dir = Path(data_dir) / "fake"
+            
+            # Load real faces (label = 0)
+            if real_dir.exists():
+                real_images = list(real_dir.glob("*.jpg")) + list(real_dir.glob("*.png"))
+                for img_path in real_images:
+                    self.samples.append((str(img_path), 0))
+            
+            # Load fake faces (label = 1)
+            if fake_dir.exists():
+                fake_images = list(fake_dir.glob("*.jpg")) + list(fake_dir.glob("*.png"))
+                for img_path in fake_images:
+                    self.samples.append((str(img_path), 1))
+            
+            # Shuffle samples
+            random.shuffle(self.samples)
         
         # Limit samples if specified
         if max_samples:
             self.samples = self.samples[:max_samples]
         
-        print(f"Loaded {len(self.samples)} images")
+        print(f"Loaded {len(self.samples)} images for {split if split else 'all'}")
     
     def __len__(self):
         return len(self.samples)
@@ -80,12 +93,15 @@ def create_model():
 
 
 def train_model(
-    data_dir: str = r"C:\Users\gunee\Downloads\imagedataset\real_vs_fake\real-vs-fake\train",
+    data_dir: str = None,
+    metadata_csv: str = None,
     epochs: int = 10,
     batch_size: int = 32,
     learning_rate: float = 0.001,
     max_samples: int = None,
-    save_path: str = "models/weights/deepfake_detector.pth"
+    save_path: str = "models/weights/deepfake_detector.pth",
+    use_class_weights: bool = True,
+    threshold: float = 0.5
 ):
     """Train the deepfake detection model"""
     
@@ -115,23 +131,38 @@ def train_model(
         )
     ])
     
-    # Create dataset
-    full_dataset = FaceDataset(data_dir, transform=train_transform, max_samples=max_samples)
+    # Create datasets
+    if metadata_csv:
+        print(f"Loading data from metadata CSV: {metadata_csv}")
+        train_dataset = FaceDataset(metadata_csv, split='train', transform=train_transform, max_samples=max_samples, is_csv=True)
+        val_dataset = FaceDataset(metadata_csv, split='val', transform=val_transform, max_samples=max_samples, is_csv=True)
+        
+        # Calculate full dataset for stats
+        full_samples = train_dataset.samples + val_dataset.samples
     
-    if len(full_dataset) == 0:
-        print("ERROR: No images found!")
-        print(f"Make sure to extract the dataset to: {data_dir}/real/ and {data_dir}/fake/")
+    elif data_dir:
+        print(f"Loading data from directory: {data_dir}")
+        full_dataset = FaceDataset(data_dir, split=None, transform=train_transform, max_samples=max_samples, is_csv=False)
+        
+        if len(full_dataset) == 0:
+            print("ERROR: No images found!")
+            print(f"Make sure to extract the dataset to: {data_dir}/real/ and {data_dir}/fake/")
+            return
+        
+        # Split into train/val (80/20)
+        train_size = int(0.8 * len(full_dataset))
+        val_size = len(full_dataset) - train_size
+        train_dataset, val_dataset = torch.utils.data.random_split(
+            full_dataset, [train_size, val_size]
+        )
+        
+        # Use validation transform for val set
+        val_dataset.dataset.transform = val_transform
+        
+        full_samples = full_dataset.samples
+    else:
+        print("Error: Must provide either --data or --metadata")
         return
-    
-    # Split into train/val (80/20)
-    train_size = int(0.8 * len(full_dataset))
-    val_size = len(full_dataset) - train_size
-    train_dataset, val_dataset = torch.utils.data.random_split(
-        full_dataset, [train_size, val_size]
-    )
-    
-    # Use validation transform for val set
-    val_dataset.dataset.transform = val_transform
     
     # Data loaders
     train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, num_workers=0)
@@ -140,12 +171,37 @@ def train_model(
     print(f"Training samples: {len(train_dataset)}")
     print(f"Validation samples: {len(val_dataset)}")
     
+    # Calculate class distribution for balancing
+    real_count = sum(1 for _, label in full_samples if label == 0)
+    fake_count = sum(1 for _, label in full_samples if label == 1)
+    total_count = len(full_samples)
+    
+    print(f"\nClass distribution:")
+    print(f"  Real: {real_count} ({real_count/total_count*100:.1f}%)")
+    print(f"  Fake: {fake_count} ({fake_count/total_count*100:.1f}%)")
+    
+    # Calculate class weights to handle imbalance
+    if use_class_weights and real_count > 0 and fake_count > 0:
+        # Weight inversely proportional to class frequency
+        weight_for_0 = total_count / (2.0 * real_count)  # Weight for real (class 0)
+        weight_for_1 = total_count / (2.0 * fake_count)  # Weight for fake (class 1)
+        pos_weight = torch.tensor([weight_for_1 / weight_for_0]).to(device)
+        print(f"\nUsing class weights to reduce bias:")
+        print(f"  Positive class weight: {pos_weight.item():.3f}")
+    else:
+        pos_weight = None
+        print(f"\nNot using class weights")
+    
     # Create model
     model = create_model()
     model = model.to(device)
     
-    # Loss and optimizer
-    criterion = nn.BCEWithLogitsLoss()
+    # Loss and optimizer with optional class weighting
+    if pos_weight is not None:
+        criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
+    else:
+        criterion = nn.BCEWithLogitsLoss()
+    
     optimizer = optim.Adam(model.parameters(), lr=learning_rate)
     scheduler = optim.lr_scheduler.ReduceLROnPlateau(optimizer, patience=2)
     
@@ -170,7 +226,7 @@ def train_model(
             optimizer.step()
             
             train_loss += loss.item()
-            predictions = (torch.sigmoid(outputs) > 0.5).float()
+            predictions = (torch.sigmoid(outputs) > threshold).float()
             train_correct += (predictions == labels).sum().item()
             train_total += labels.size(0)
             
@@ -194,7 +250,7 @@ def train_model(
                 loss = criterion(outputs, labels)
                 
                 val_loss += loss.item()
-                predictions = (torch.sigmoid(outputs) > 0.5).float()
+                predictions = (torch.sigmoid(outputs) > threshold).float()
                 val_correct += (predictions == labels).sum().item()
                 val_total += labels.size(0)
         
@@ -227,18 +283,24 @@ if __name__ == "__main__":
     import argparse
     
     parser = argparse.ArgumentParser(description='Train deepfake detection model')
-    parser.add_argument('--data', type=str, default=r'C:\Users\gunee\Downloads\imagedataset\real_vs_fake\real-vs-fake\train', help='Path to dataset directory')
+    parser.add_argument('--data', type=str, default=None, help='Path to dataset directory')
+    parser.add_argument('--metadata', type=str, default=None, help='Path to metadata CSV file')
     parser.add_argument('--epochs', type=int, default=10, help='Number of epochs')
     parser.add_argument('--batch-size', type=int, default=32, help='Batch size')
     parser.add_argument('--lr', type=float, default=0.001, help='Learning rate')
     parser.add_argument('--max-samples', type=int, default=None, help='Max samples to use (for quick testing)')
+    parser.add_argument('--no-class-weights', action='store_true', help='Disable class weighting')
+    parser.add_argument('--threshold', type=float, default=0.5, help='Classification threshold')
     
     args = parser.parse_args()
     
     train_model(
         data_dir=args.data,
+        metadata_csv=args.metadata,
         epochs=args.epochs,
         batch_size=args.batch_size,
         learning_rate=args.lr,
-        max_samples=args.max_samples
+        max_samples=args.max_samples,
+        use_class_weights=not args.no_class_weights,
+        threshold=args.threshold
     )

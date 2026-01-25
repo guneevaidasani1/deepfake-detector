@@ -55,3 +55,6 @@ backend/data/
 # OpenVINO generated files (can be regenerated from .pth)
 backend/models/weights/*.xml
 backend/models/weights/*.bin
+
+# Large datasets
+backend/dataset/
