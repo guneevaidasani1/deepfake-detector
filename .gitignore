@@ -52,6 +52,10 @@ backend/audio_dataset/
 backend/dummy_data/
 backend/data/
 
+# Model weights (too large for git)
+# Note: Uncommenting below to allow pushing trained model
+# backend/models/weights/*.pth
+
 # OpenVINO generated files (can be regenerated from .pth)
 backend/models/weights/*.xml
 backend/models/weights/*.bin

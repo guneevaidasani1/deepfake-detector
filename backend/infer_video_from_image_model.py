@@ -21,6 +21,8 @@ import cv2
 import numpy as np
 from pathlib import Path
 
+from processors.face_extractor import FaceExtractor
+
 
 def create_model():
     """Create EfficientNet-B0 model for binary classification"""
@@ -30,14 +32,14 @@ def create_model():
 
 def extract_frames(video_path: str, fps: int = 1):
     """
-    Extract frames from video at specified FPS
+    Extract frames from video at specified FPS and crop faces
     
     Args:
         video_path: Path to video file
         fps: Frames per second to extract (default: 1)
     
     Returns:
-        List of PIL Images
+        List of PIL Images (cropped faces)
     """
     cap = cv2.VideoCapture(video_path)
     
@@ -50,6 +52,9 @@ def extract_frames(video_path: str, fps: int = 1):
     frames = []
     frame_count = 0
     
+    # Initialize face extractor
+    face_extractor = FaceExtractor()
+    
     while cap.isOpened():
         ret, frame = cap.read()
         if not ret:
@@ -58,7 +63,11 @@ def extract_frames(video_path: str, fps: int = 1):
         if frame_count % frame_interval == 0:
             # Convert BGR to RGB
             frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            pil_img = Image.fromarray(frame_rgb)
+            
+            # Extract face
+            face_img = face_extractor.extract_face(frame_rgb)
+            
+            pil_img = Image.fromarray(face_img)
             frames.append(pil_img)
         
         frame_count += 1
@@ -185,8 +194,8 @@ if __name__ == "__main__":
     parser.add_argument(
         '--model_path',
         type=str,
-        required=True,
-        help='Path to saved model weights'
+        default='models/weights/deepfake_detector.pth',
+        help='Path to saved model weights (default: models/weights/deepfake_detector.pth)'
     )
     parser.add_argument(
         '--video_path',

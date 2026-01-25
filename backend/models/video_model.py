@@ -84,12 +84,26 @@ class VideoDeepfakeModel:
             pretrained=True,
             num_classes=1  # Binary classification
         )
+        
+        # Load trained weights if available
+        trained_weights = self.models_dir / "deepfake_detector.pth"
+        if trained_weights.exists():
+            print(f"Loading trained weights from {trained_weights} for conversion")
+            try:
+                pytorch_model.load_state_dict(torch.load(trained_weights, map_location="cpu"))
+            except Exception as e:
+                print(f"Error loading weights: {e}")
+                print("Falling back to ImageNet weights (NOT RECOMMENDED)")
+        else:
+            print("WARNING: No trained weights found, utilizing ImageNet weights")
+            
         pytorch_model.eval()
         
         # Create dummy input
         dummy_input = torch.randn(1, 3, 224, 224)
         
         # Convert to OpenVINO
+        print("Converting model to OpenVINO IR format...")
         ov_model = convert_model(pytorch_model, example_input=dummy_input)
         
         # Save IR model

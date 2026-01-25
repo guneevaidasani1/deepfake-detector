@@ -24,6 +24,20 @@ from torch.utils.data import DataLoader, Dataset
 from torchvision import transforms
 
 
+class AddGaussianNoise(object):
+    """Add Gaussian noise to the image tensor"""
+    def __init__(self, mean=0., std=1.):
+        self.std = std
+        self.mean = mean
+        
+    def __call__(self, tensor):
+        # Add noise to tensor (C, H, W)
+        return tensor + torch.randn(tensor.size()) * self.std + self.mean
+    
+    def __repr__(self):
+        return self.__class__.__name__ + '(mean={0}, std={1})'.format(self.mean, self.std)
+
+
 class FaceDataset(Dataset):
     """Dataset for real and fake face images"""
     
@@ -117,6 +131,7 @@ def train_model(
         transforms.RandomRotation(10),
         transforms.ColorJitter(brightness=0.2, contrast=0.2),
         transforms.ToTensor(),
+        AddGaussianNoise(0., 0.05),  # Add slight noise
         transforms.Normalize(
             mean=[0.485, 0.456, 0.406],
             std=[0.229, 0.224, 0.225]

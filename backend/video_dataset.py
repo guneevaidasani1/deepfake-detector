@@ -13,6 +13,8 @@ import torch
 from PIL import Image
 from torch.utils.data import Dataset
 
+from processors.face_extractor import FaceExtractor
+
 
 class VideoDataset(Dataset):
     """Dataset for real and fake video files"""
@@ -28,6 +30,7 @@ class VideoDataset(Dataset):
         self.transform = transform
         self.num_frames = num_frames
         self.samples = []
+        self.face_extractor = FaceExtractor()
         
         real_dir = Path(data_dir) / "real"
         fake_dir = Path(data_dir) / "fake"
@@ -122,19 +125,28 @@ class VideoDataset(Dataset):
             frames = self.extract_frames(video_path)
             
             # Apply transforms to each frame
+            # Apply transforms to each frame
             if self.transform:
                 transformed_frames = []
                 for frame in frames:
+                    # Extract face (or center crop fallback)
+                    face_img = self.face_extractor.extract_face(frame)
+                    
                     # Convert numpy array to PIL Image for transforms
-                    frame_pil = Image.fromarray(frame)
+                    frame_pil = Image.fromarray(face_img)
                     frame_tensor = self.transform(frame_pil)
                     transformed_frames.append(frame_tensor)
                 
                 # Stack frames into a single tensor (num_frames, C, H, W)
                 frames_tensor = torch.stack(transformed_frames)
             else:
-                # Convert to tensor without transforms
-                frames_tensor = torch.from_numpy(np.array(frames)).permute(0, 3, 1, 2).float() / 255.0
+                # Convert to tensor without transforms, but still extract face
+                processed_frames = []
+                for frame in frames:
+                    face_img = self.face_extractor.extract_face(frame)
+                    processed_frames.append(face_img)
+                
+                frames_tensor = torch.from_numpy(np.array(processed_frames)).permute(0, 3, 1, 2).float() / 255.0
             
             return frames_tensor, torch.tensor(label, dtype=torch.float32)
             

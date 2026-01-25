@@ -1,0 +1,32 @@
+﻿======================================================================
+VIDEO DEEPFAKE DETECTION MODEL - ACCURACY REPORT
+======================================================================
+python : Traceback (most recent call last):
+At line:1 char:1
++ python backend\check_video_model_accuracy.py 2>&1 | 
+Out-File -FilePat ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Tracebac 
+   k (most recent call last)::String) [], RemoteExce  
+  ption
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  File "C:\Users\LENOVO\Documents\GitHub\deepfake-dete
+ctor\backend\check_video_model_accuracy.py", line 
+155, in <module>
+    analyze_video_model()
+    ~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\LENOVO\Documents\GitHub\deepfake-dete
+ctor\backend\check_video_model_accuracy.py", line 37, 
+in analyze_video_model
+    print(f"\n\U0001f4c1 MODEL FILE INFORMATION")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Python314\Lib\encodings\cp1252.py", line 
+19, in encode
+    return codecs.charmap_encode(input,self.errors,enc
+oding_table)[0]
+           ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^
+UnicodeEncodeError: 'charmap' codec can't encode 
+character '\U0001f4c1' in position 2: character maps 
+to <undefined>
